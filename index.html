@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maze Game - Kelompok 2</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+  <script src="maze.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-container">
+
+    <!-- HEADER UTAMA -->
+    <header class="app-header">
+      <div>
+        <div class="brand-badge">
+          <span class="brand-dot"></span>
+          Algoritma &amp; Struktur Data
+        </div>
+        <h1 class="app-title">Maze Game - <span>Kelompok 2</span></h1>
+        <p class="app-subtitle">
+          Gunakan keyboard <strong>WASD</strong> atau <strong>tombol Panah</strong>. Satu tarikan lorong hingga percabangan, jalan buntu, atau Finish dihitung 1 langkah.
+        </p>
+      </div>
+
+      <div class="header-actions">
+        <div class="timer-pill" title="Waktu berjalan ronde saat ini">
+          <span class="label">Waktu</span>
+          <span id="timerDisplay">00:00</span>
+        </div>
+
+        <button
+          id="btnToggleStatus"
+          class="btn btn-outline-status"
+          type="button"
+          aria-expanded="false"
+          aria-controls="statusDrawer"
+        >
+          Tampilkan Status
+        </button>
+
+        <button id="btnOpenAlgoModal" class="btn btn-secondary" type="button">
+          Struktur Data &amp; Algoritma
+        </button>
+      </div>
+    </header>
+
+    <!-- PANEL STATUS PERMAINAN (TERSEMBUNYI SECARA DEFAULT) -->
+    <section id="statusDrawer" class="card status-drawer" aria-label="Status permainan dan metrik ASD">
+      <div class="card-title">
+        <span>Status Permainan &amp; Metrik ASD</span>
+        <span class="mono tag-aksen">Mode Presentasi</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Posisi Awal (Start)</div>
+          <div id="statStart" class="stat-value emerald">(0, 0)</div>
+          <div class="stat-sub">Diacak ber-seed (rute sulit)</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Posisi Akhir (Finish)</div>
+          <div id="statFinish" class="stat-value coral">(0, 0)</div>
+          <div class="stat-sub">Target tujuan pemain</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Posisi Pemain Saat Ini</div>
+          <div id="statPlayer" class="stat-value cyan">(0, 0)</div>
+          <div id="statPlayerType" class="stat-sub">Tipe: Start</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Jumlah Langkah (per Lorong)</div>
+          <div id="statSteps" class="stat-value">0</div>
+          <div class="stat-sub">1 luncuran lorong = +1 langkah</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Simpul Keputusan Dikunjungi</div>
+          <div id="statDecisionNodes" class="stat-value violet">1 / 1</div>
+          <div class="stat-sub"><span class="mono">Set</span>: Start, Finish, derajat &ge; 3, buntu</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Total Sel Unik Dilewati</div>
+          <div id="statAllCells" class="stat-value cyan">1 / 144</div>
+          <div class="stat-sub"><span class="mono">Set</span>: seluruh kotak grid</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Jarak Jalur Terpendek BFS</div>
+          <div id="statBfsDist" class="stat-value gold">-</div>
+          <div id="statBfsSub" class="stat-sub">Dari posisi pemain ke Finish</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Kesulitan Rute Awal</div>
+          <div id="statDifficulty" class="stat-value gold">-</div>
+          <div id="statDifficultySub" class="stat-sub mono">Diameter: - | Detour: -</div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Info Pengacakan Terbatas</div>
+          <div id="statRngMode" class="stat-value stat-compact">Pool Terbatas (12 Pola)</div>
+          <div id="statRngDetail" class="stat-sub mono">Seed: - | Bias: 72% | random(): 0</div>
+        </div>
+      </div>
+
+      <div class="history-box">
+        <div class="stat-label">Riwayat Simpul Kunjungan Terbaru (Array koordinat per langkah)</div>
+        <div id="statHistory" class="history-chips"></div>
+      </div>
+    </section>
+
+    <!-- GRID UTAMA: ARENA CANVAS + SIDEBAR KONTROL -->
+    <main class="main-grid">
+
+      <!-- Kolom Kiri: Papan Labirin -->
+      <section class="card arena-card">
+        <div class="legend-bar">
+          <div class="legend-items">
+            <span class="legend-item"><span class="swatch swatch-start"></span> Start (S)</span>
+            <span class="legend-item"><span class="swatch swatch-finish"></span> Finish (F)</span>
+            <span class="legend-item"><span class="swatch swatch-wall"></span> Dinding</span>
+            <span class="legend-item"><span class="swatch swatch-bfs"></span> Hint</span>
+          </div>
+          <span class="mono legend-hint">WASD / PANAH</span>
+        </div>
+
+        <div id="canvasWrapper" class="canvas-wrapper">
+          <canvas id="mazeCanvas" aria-label="Papan permainan labirin mode lorong"></canvas>
+        </div>
+      </section>
+
+      <!-- Kolom Kanan: Hint & Pengaturan Minimalis -->
+      <aside class="control-stack">
+
+        <!-- 1. Hint -->
+        <div class="card">
+          <div class="card-title">
+            <span>Hint</span>
+          </div>
+
+          <button id="btnHintBFS" class="btn-hint unlocked" type="button">
+            <span id="hintBtnLabel">Hint</span>
+          </button>
+
+          <div class="hint-progress-track" aria-hidden="true">
+            <div id="hintProgressFill" class="hint-progress-fill"></div>
+          </div>
+
+          <p class="helper-text helper-gap">
+            Menampilkan jalur terpendek selama 3 detik.
+          </p>
+        </div>
+
+        <!-- 2. Pengaturan Labirin -->
+        <div class="card">
+          <div class="card-title">
+            <span>Pengaturan</span>
+          </div>
+
+          <div class="control-stack">
+            <div class="field-group">
+              <span class="field-label">Ukuran</span>
+              <div class="segmented cols-2" id="sizeSelector">
+                <button class="seg-btn active" data-size="12" type="button">12&times;12</button>
+                <button class="seg-btn" data-size="16" type="button">16&times;16</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Seed</span>
+              <div class="segmented cols-2" id="poolSelector">
+                <button class="seg-btn active" data-pool="limited12" type="button">12 Pola</button>
+                <button class="seg-btn" data-pool="free500" type="button">1&ndash;500</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Lorong</span>
+              <div class="segmented cols-2" id="biasSelector">
+                <button class="seg-btn active" data-bias="0.72" type="button">Lurus</button>
+                <button class="seg-btn" data-bias="0.45" type="button">Berliku</button>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button id="btnNewMaze" class="btn btn-primary" type="button">Acak</button>
+              <button id="btnResetPos" class="btn btn-secondary" type="button">Reset</button>
+            </div>
+          </div>
+        </div>
+
+      </aside>
+    </main>
+  </div>
+
+  <!-- MODAL SELESAI (FINISH) -->
+  <div id="winModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="winModalTitle">
+    <div class="modal-card modal-win">
+      <div class="win-badge">&#127942;</div>
+      <h2 id="winModalTitle" class="modal-title">Finish Tercapai!</h2>
+      <p id="winSummary" class="win-summary">
+        Anda berhasil menelusuri labirin menuju titik akhir <strong>F</strong>.
+      </p>
+
+      <div class="win-actions">
+        <button id="btnWinNewMaze" class="btn btn-primary" type="button">Main Lagi (Acak Baru)</button>
+        <button id="btnWinReplay" class="btn btn-secondary" type="button">Ulangi Maze Ini</button>
+      </div>
+      <button id="btnWinShowStatus" class="btn btn-outline-status btn-full" type="button">
+        Lihat Status Lengkap
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL STRUKTUR DATA & ALGORITMA -->
+  <div id="algoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="algoModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="algoModalTitle" class="modal-title">Struktur Data &amp; Algoritma (ASD)</h2>
+        <button id="btnCloseAlgoModal" class="close-btn" type="button" aria-label="Tutup modal">&times;</button>
+      </div>
+
+      <div class="algo-list">
+        <div class="algo-item">
+          <h4>1. Representasi Graf &mdash; 2D Array (<code>grid[r][c]</code>)</h4>
+          <p>
+            Setiap kotak labirin disimpan sebagai objek simpul dengan status empat dinding
+            <code>{ top, right, bottom, left }</code>. Dinding bernilai <code>false</code> berarti terdapat sisi (<em>edge</em>) penghubung antarsel.
+          </p>
+        </div>
+
+        <div class="algo-item">
+          <h4>2. Pembuat Labirin &mdash; Iterative DFS + <code>Stack</code> Eksplisit</h4>
+          <p>
+            Memakai tumpukan <code>stack.push()</code> dan <code>stack.pop()</code> (LIFO) untuk membentuk <em>perfect maze</em> (1 rute terhubung tanpa siklus) tanpa risiko <em>call stack overflow</em>.
+          </p>
+        </div>
+
+        <div class="algo-item">
+          <h4>3. Pengacakan Terbatas &amp; Start&ndash;Finish Sulit</h4>
+          <p>
+            Menggunakan PRNG <code>Mulberry32</code> (pool 12 pola / rentang 1&ndash;500) dan momentum lurus (<code>72%</code> / <code>45%</code>). Posisi Start dan Finish diacak dengan <strong>2&times; BFS diameter</strong> serta <strong>filter 3 tingkat + skor</strong> (rasio diameter, percabangan tengah, <em>detour ratio</em>, dan cakupan area).
+          </p>
+        </div>
+
+        <div class="algo-item">
+          <h4>4. Mode Lorong &mdash; Corridor Skipping</h4>
+          <p>
+            Sel lorong lurus dan belokan tunggal (derajat 2) dilewati otomatis. Pemain berhenti di <strong>simpul keputusan</strong> (pertigaan/perempatan, jalan buntu, atau Finish) dan seluruh tarikan dihitung <strong>+1 langkah</strong>.
+          </p>
+        </div>
+
+        <div class="algo-item">
+          <h4>5. Pelacakan Simpul &mdash; <code>Set</code> &amp; <code>Array</code> Riwayat</h4>
+          <p>
+            Dua struktur <code>Set</code> menyimpan koordinat unik <code>"r,c"</code>: satu khusus <strong>Simpul Keputusan</strong>, satu lagi untuk <strong>Total Sel Unik</strong>. Riwayat langkah disimpan di <code>Array</code> untuk panel Status.
+          </p>
+        </div>
+
+        <div class="algo-item">
+          <h4>6. Bantuan Jalur Terpendek &mdash; BFS + <code>Queue</code> (FIFO)</h4>
+          <p>
+            <em>Breadth-First Search</em> memakai antrean dengan pointer indeks <code>head</code> (<em>O(1)</em> dequeue), <code>Set</code> <code>visited</code>, dan <code>Map</code> <code>parent</code>. Bebas dipakai kapan saja dari posisi pemain saat ini dan otomatis hilang setelah <strong>3 detik</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

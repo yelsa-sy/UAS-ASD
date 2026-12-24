@@ -1,0 +1,7 @@
+labirin-asd/
+├── index.html
+├── css/
+│   └── style.css
+└── js/
+    ├── labirin.js
+    └── app.js
